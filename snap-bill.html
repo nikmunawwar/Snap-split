@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Snap‑Split (Single HTML)</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Snap‑Split">
+
+  <style>
+    * { box-sizing: border-box; }
+    :root { --pad: 14px; --radius: 16px; --shadow: 0 8px 20px rgba(0,0,0,.08); }
+    html, body { height: 100%; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: #fff; color:#111; }
+    header { position: sticky; top: 0; z-index: 5; background: #fff; padding: var(--pad); box-shadow: 0 1px 0 rgba(0,0,0,.07); }
+    h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
+    main { padding: var(--pad); padding-bottom: 120px; max-width: 880px; margin: 0 auto; }
+    .card { background:#fff; border:1px solid #eaeaea; border-radius: var(--radius); padding: var(--pad); box-shadow: var(--shadow); margin-bottom: 14px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .row > * { flex: 1; min-width: 120px; }
+    input[type="text"], input[type="number"], select, button, textarea { font: inherit; border:1px solid #ddd; border-radius: 12px; padding: 10px 12px; background:#fff; width: 100%; }
+    button { cursor: pointer; border: 1px solid #111; background:#111; color:#fff; width: auto; }
+    button.ghost { background:#fff; color:#111; border-color:#ddd; }
+    label { font-size: 12px; color:#555; display:block; margin-bottom:6px; }
+    .muted { color:#6b6b6b; font-size: 13px; }
+    .items { width:100%; border-collapse: collapse; table-layout: fixed; }
+    .items th, .items td { border-bottom:1px dashed #e6e6e6; padding: 8px 6px; text-align:left; }
+    .items th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#666; }
+    .items td input { width: 100%; min-width: 0; }
+    .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid #ddd; padding:6px 10px; border-radius:999px; }
+    .pill { padding: 4px 10px; border-radius:999px; border:1px solid #ddd; font-size: 12px; }
+    .people-list { display:flex; flex-wrap: wrap; gap:8px; }
+    .assign { display:flex; flex-wrap: wrap; gap:6px; }
+    .totals { width:100%; border-collapse: collapse; }
+    .totals td { padding:8px 6px; border-bottom:1px solid #eee; }
+    .sticky-footer { position: fixed; bottom: 32px; left: 0; right:0; background:#fff; border-top:1px solid #eee; padding: 10px var(--pad); display:flex; gap:8px; z-index: 1000; }
+    .small { font-size: 12px; }
+    .hint { font-size: 12px; color:#666; margin-top:6px; }
+    .progress { height: 6px; background:#efefef; border-radius:999px; overflow:hidden; }
+    .progress > div { height:100%; background:#111; width:0%; transition:width .2s ease; }
+    .hidden { display:none; }
+    .error { color:#b00020; }
+    @media (max-width: 430px) {
+      .row > * { min-width: 0; }
+      .items { border-collapse: separate; }
+      .items thead { display: none; }
+      .items, .items tbody, .items tr, .items td { display: block; width: 100%; }
+      .items tr { border: 1px solid #eee; border-radius: 12px; padding: 8px; margin-bottom: 10px; box-shadow: var(--shadow); }
+      .items td { border: 0; padding: 6px 0; }
+      .items td::before { content: attr(data-label); display: block; font-size: 11px; color:#777; text-transform: uppercase; letter-spacing:.04em; margin-bottom: 4px; }
+      .items td:last-child { text-align: right; }
+      #itemsCard { padding-bottom: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📑 Snap‑Split — snap, parse, split</h1>
+    <div class="muted small">UI should be visible immediately. OCR loads only when requested.</div>
+  </header>
+
+  <main>
+    <!-- Upload / OCR controls -->
+    <section class="card">
+      <div class="row">
+        <div>
+          <label for="file">Receipt photo (upload or camera)</label>
+          <input id="file" type="file" accept="image/*" capture="environment" />
+          <div class="hint">Tip: good lighting, flat receipt. Use “Accurate” mode if the print is faint.</div>
+        </div>
+        <div style="flex:0 0 auto; display:flex; gap:8px; align-items:end;">
+          <button id="btnOcr">Run OCR</button>
+          <button class="ghost" id="btnClear">Clear</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="ocrMode">OCR mode</label>
+          <select id="ocrMode">
+            <option value="fast" selected>Fast</option>
+            <option value="accurate">Accurate (better for faint/curved)</option>
+          </select>
+        </div>
+        <div>
+          <label>Preprocess</label>
+          <label class="pill" style="display:inline-flex; gap:8px; align-items:center;">
+            <input type="checkbox" id="ppHighContrast" checked> High contrast
+          </label>
+          <label class="pill" style="display:inline-flex; gap:8px; align-items:center; margin-left:8px;">
+            <input type="checkbox" id="ppTrimBorders" checked> Auto‑crop borders
+          </label>
+        </div>
+        <div>
+          <label for="scale">Upscale factor</label>
+          <select id="scale">
+            <option value="1">1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2" selected>2×</option>
+            <option value="3">3×</option>
+          </select>
+        </div>
+        <div style="flex:0 0 auto;">
+          <button class="ghost" id="btnRotate">Rotate 90°</button>
+        </div>
+      </div>
+
+      <div class="progress hidden" id="ocrProgress"><div></div></div>
+      <div id="ocrStatus" class="muted small"></div>
+      <canvas id="preview" class="hidden" style="max-width:100%; border-radius:12px; margin-top:10px;"></canvas>
+    </section>
+
+    <!-- Items -->
+    <section class="card" id="itemsCard">
+      <div class="row" style="align-items:flex-end;">
+        <div><h2 style="margin:0 0 6px 0; font-size:18px;">Items</h2><div class="muted small">Edit if my guess is off. Quantity × Unit = Line Total.</div></div>
+        <div style="flex:0 0 auto; display:flex; gap:8px;">
+          <button class="ghost" id="btnAddItem">Add item</button>
+        </div>
+      </div>
+      <table class="items" id="itemsTable">
+        <thead>
+          <tr><th style="width:40%">Description</th><th>Qty</th><th>Unit</th><th>Line Total</th><th></th></tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Taxes & charges -->
+    <section class="card">
+      <h2 style="margin:0 0 8px 0; font-size:18px;">Taxes & charges</h2>
+      <div class="row">
+        <div>
+          <label>Service charge (%)</label>
+          <input type="number" id="svcPct" inputmode="decimal" step="0.01" placeholder="10" />
+        </div>
+        <div>
+          <label>GST / VAT (%)</label>
+          <input type="number" id="gstPct" inputmode="decimal" step="0.01" placeholder="8" />
+        </div>
+        <div>
+          <label>Rounding / misc (amount)</label>
+          <input type="number" id="roundAmt" inputmode="decimal" step="0.01" placeholder="0.00" />
+        </div>
+      </div>
+      <div class="hint">Per‑person service & GST are pro‑rated by pre‑tax share.</div>
+    </section>
+
+    <!-- People -->
+    <section class="card">
+      <div class="row" style="align-items:flex-end;">
+        <div><h2 style="margin:0 0 6px 0; font-size:18px;">People</h2><div class="muted small">Add names. Tick who ate what.</div></div>
+        <div style="flex:0 0 auto; display:flex; gap:8px;">
+          <input id="personName" type="text" placeholder="Add name…" style="min-width:160px;" />
+          <button id="btnAddPerson">Add</button>
+        </div>
+      </div>
+      <div id="peopleWrap" class="people-list"></div>
+      <div id="assignWrap"></div>
+    </section>
+
+    <!-- Totals -->
+    <section class="card">
+      <h2 style="margin:0 0 6px 0; font-size:18px;">Totals</h2>
+      <div id="grand" class="muted small">—</div>
+      <table class="totals" id="totalsTable"></table>
+    </section>
+  </main>
+
+  <div class="sticky-footer">
+    <button id="btnCompute">Recompute</button>
+    <button class="ghost" id="btnShare">Share summary</button>
+    <div class="muted small" id="saveHint" style="margin-left:auto; align-self:center;">Auto‑saved locally</div>
+  </div>
+
+  <script>
+  // --- Utilities/state ---
+  const $  = (sel, p=document) => p.querySelector(sel);
+  const $$ = (sel, p=document) => Array.from(p.querySelectorAll(sel));
+  const LS_KEY = 'snapsplit_v1';
+  let state = { items: [], people: [], svcPct: '', gstPct: '', roundAmt: '', assigns: {} };
+
+  function loadState(){ try { const s = JSON.parse(localStorage.getItem(LS_KEY)||'{}'); if(s && s.items) state = s; } catch(e){} }
+  function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); $('#saveHint').textContent='Saved'; setTimeout(()=>$('#saveHint').textContent='Auto‑saved locally',1000); }
+
+  // --- Image helpers ---
+  async function canvasFromFile(file){ return new Promise((resolve,reject)=>{ const img=new Image(); img.onload=()=>{ const c=$('#preview'); const ctx=c.getContext('2d'); const maxW=Math.min(2200, window.innerWidth*3); const ratio=Math.min(1, maxW/img.width); c.width=Math.round(img.width*ratio); c.height=Math.round(img.height*ratio); ctx.drawImage(img,0,0,c.width,c.height); c.classList.remove('hidden'); resolve(c); }; img.onerror=reject; img.src=URL.createObjectURL(file); }); }
+
+  function rotateCanvas(c){ const t=document.createElement('canvas'); t.width=c.height; t.height=c.width; const ctx=t.getContext('2d'); ctx.translate(t.width/2, t.height/2); ctx.rotate(Math.PI/2); ctx.drawImage(c,-c.width/2,-c.height/2); c.width=t.width; c.height=t.height; const c2=c.getContext('2d'); c2.drawImage(t,0,0); }
+
+  function preprocess(c, opts){
+    const scale=parseFloat($('#scale').value||'2');
+    const src=document.createElement('canvas'); src.width=Math.round(c.width*scale); src.height=Math.round(c.height*scale);
+    const sctx=src.getContext('2d'); sctx.imageSmoothingEnabled=true; sctx.drawImage(c,0,0,src.width,src.height);
+
+    const imgData=sctx.getImageData(0,0,src.width,src.height); const d=imgData.data;
+
+    // grayscale + contrast stretch
+    let min=255,max=0; for(let i=0;i<d.length;i+=4){ const y=(d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114)|0; d[i]=d[i+1]=d[i+2]=y; if(y<min)min=y; if(y>max)max=y; }
+    const range=Math.max(1,max-min); for(let i=0;i<d.length;i+=4){ let y=d[i]; y = ((y-min)*255/range)|0; d[i]=d[i+1]=d[i+2]=y; }
+
+    if($('#ppHighContrast').checked){
+      // simple adaptive-ish threshold by local mean in 8x8 tiles
+      const tile=8, w=src.width, h=src.height; const copy=new Uint8ClampedArray(d);
+      for(let ty=0; ty<h; ty+=tile){ for(let tx=0; tx<w; tx+=tile){ let sum=0, cnt=0; for(let y=ty;y<Math.min(h,ty+tile);y++){ for(let x=tx;x<Math.min(w,tx+tile);x++){ const idx=(y*w+x)*4; sum+=copy[idx]; cnt++; } } const mean=sum/cnt - 10; for(let y=ty;y<Math.min(h,ty+tile);y++){ for(let x=tx;x<Math.min(w,tx+tile);x++){ const idx=(y*w+x)*4; const v = copy[idx] > mean ? 255 : 0; d[idx]=d[idx+1]=d[idx+2]=v; } } } }
+    }
+
+    sctx.putImageData(imgData,0,0);
+
+    if($('#ppTrimBorders').checked){ // auto-trim outer white borders
+      const w=src.width, h=src.height; const id=sctx.getImageData(0,0,w,h).data;
+      const isWhite=(i)=> id[i]>250 && id[i+1]>250 && id[i+2]>250;
+      let top=0,bottom=h-1,left=0,right=w-1;
+      scanTop: for(let y=0;y<h;y++){ for(let x=0;x<w;x+=10){ const i=(y*w+x)*4; if(!isWhite(i)){ top=y; break scanTop; } } }
+      scanBottom: for(let y=h-1;y>=0;y--){ for(let x=0;x<w;x+=10){ const i=(y*w+x)*4; if(!isWhite(i)){ bottom=y; break scanBottom; } } }
+      scanLeft: for(let x=0;x<w;x++){ for(let y=0;y<h;y+=10){ const i=(y*w+x)*4; if(!isWhite(i)){ left=x; break scanLeft; } } }
+      scanRight: for(let x=w-1;x>=0;x--){ for(let y=0;y<h;y+=10){ const i=(y*w+x)*4; if(!isWhite(i)){ right=x; break scanRight; } } }
+      const cw=Math.max(10,right-left+1), ch=Math.max(10,bottom-top+1);
+      const trimmed=document.createElement('canvas'); trimmed.width=cw; trimmed.height=ch; trimmed.getContext('2d').drawImage(src,left,top,cw,ch,0,0,cw,ch); return trimmed; }
+
+    return src;
+  }
+
+  // --- Parsing ---
+  function parseReceiptText(text){
+    const lines = text.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    const items = [];
+    let guessedSvcPct=null, guessedGstPct=null;
+    const totalish = /\b(total|amount due|subtotal)\b/i;
+    const svcRe = /(service|svc|svs|service\s*charge)\s*(\d+(?:\.\d+)?)?\s*%?/i;
+    const gstRe = /(gst|vat|tax)\s*(\d+(?:\.\d+)?)?\s*%?/i;
+
+    for(const ln of lines){
+      if(totalish.test(ln)) continue;
+      const priceM = ln.match(/([0-9]+(?:\.[0-9]{1,2})?)\s*$/);
+      const svcM = ln.match(svcRe); if(svcM){ if(svcM[2]) guessedSvcPct = parseFloat(svcM[2]); continue; }
+      const gstM = ln.match(gstRe); if(gstM){ if(gstM[2]) guessedGstPct = parseFloat(gstM[2]); continue; }
+      if(!priceM) continue;
+      const price = parseFloat(priceM[1]);
+      const left = ln.slice(0, ln.lastIndexOf(priceM[1])).trim();
+
+      let qty = 1; let desc = left; let m;
+      if((m = left.match(/^\s*(\d+(?:\.\d+)?)\s*(?:x|×)?\b\s*(.*)$/i))){ qty = parseFloat(m[1]); desc = m[2].trim(); }
+      else if((m = left.match(/^(.*?)[x×]\s*(\d+(?:\.\d+)?)/i))){ desc = m[1].trim(); qty = parseFloat(m[2]); }
+      else if((m = left.match(/^(.*)\((\d+(?:\.\d+)?)\)$/))){ desc = m[1].trim(); qty = parseFloat(m[2]); }
+
+      const unit = +(price / (qty||1)).toFixed(2);
+      items.push({ id: (crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())), desc: desc || 'Item', qty: isFinite(qty)?qty:1, unit, line: +(unit*(isFinite(qty)?qty:1)).toFixed(2) });
+    }
+
+    return { items, guessedSvcPct, guessedGstPct };
+  }
+
+  // --- Compute/split ---
+  function compute(){
+    state.items = state.items.map(it=>{
+      const row = $(`tr[data-id="${it.id}"]`);
+      if(!row) return it;
+      const get = k => parseFloat(row.querySelector(`[data-k="${k}"]`).value||'0');
+      let qty = get('qty'), unit = get('unit'), line = get('line');
+      if(qty>0 && unit>0) line = +(qty*unit).toFixed(2);
+      else if(qty>0 && line>0) unit = +(line/qty).toFixed(2);
+      else if(unit>0 && line>0) qty = +(line/unit).toFixed(2);
+      return { ...it, desc: row.querySelector('[data-k="desc"]').value||'Item', qty, unit, line:+line.toFixed(2) };
+    });
+
+    const svcPct = parseFloat($('#svcPct').value||'0')||0;
+    const gstPct = parseFloat($('#gstPct').value||'0')||0;
+    const roundAmt = parseFloat($('#roundAmt').value||'0')||0;
+
+    const preTax = state.items.reduce((a,b)=> a + (b.line||0), 0);
+    const svcAmt = +(preTax * (svcPct/100)).toFixed(2);
+    const gstBase = preTax + svcAmt;
+    const gstAmt = +(gstBase * (gstPct/100)).toFixed(2);
+    const grand = +(preTax + svcAmt + gstAmt + roundAmt).toFixed(2);
+
+    const personSub = Object.fromEntries(state.people.map(p=>[p.id,0]));
+    for(const it of state.items){
+      const assignees = state.assigns[it.id]||[]; if(assignees.length===0) continue;
+      const share = (it.line||0)/assignees.length; for(const pid of assignees){ personSub[pid] += share; }
+    }
+    const assignedTotal = Object.values(personSub).reduce((a,b)=>a+b,0);
+    const svcPer={}, gstPer={}, roundPer={};
+    for(const p of state.people){ const ratio = assignedTotal>0 ? (personSub[p.id]/assignedTotal) : 0; svcPer[p.id]=+(svcAmt*ratio).toFixed(2); gstPer[p.id]=+(gstAmt*ratio).toFixed(2); roundPer[p.id]=+(roundAmt*ratio).toFixed(2); }
+
+    const tt = $('#totalsTable'); tt.innerHTML='';
+    for(const p of state.people){ const sub=+(personSub[p.id]||0).toFixed(2); const svc=svcPer[p.id]||0, gst=gstPer[p.id]||0, rnd=roundPer[p.id]||0; const due=+(sub+svc+gst+rnd).toFixed(2); const tr=document.createElement('tr'); tr.innerHTML = `<td style="width:35%"><strong>${p.name}</strong></td><td class="muted small">Items</td><td style="text-align:right">${sub.toFixed(2)}</td></tr>
+      <tr><td></td><td class="muted small">Service</td><td style="text-align:right">${svc.toFixed(2)}</td></tr>
+      <tr><td></td><td class="muted small">GST/VAT</td><td style="text-align:right">${gst.toFixed(2)}</td></tr>
+      <tr><td></td><td class="muted small">Rounding</td><td style="text-align:right">${rnd.toFixed(2)}</td></tr>
+      <tr><td></td><td><strong>Total</strong></td><td style="text-align:right"><strong>${due.toFixed(2)}</strong></td></tr>`; tt.appendChild(tr); }
+
+    $('#grand').textContent = `Items: ${preTax.toFixed(2)}  |  Service: ${svcAmt.toFixed(2)}  |  GST/VAT: ${gstAmt.toFixed(2)}  |  Rounding: ${roundAmt.toFixed(2)}  →  GRAND: ${grand.toFixed(2)}`;
+
+    state.svcPct = $('#svcPct').value; state.gstPct = $('#gstPct').value; state.roundAmt = $('#roundAmt').value; saveState();
+  }
+
+  // --- Renderers ---
+  function renderItems(){ const tbody=$('#itemsBody'); tbody.innerHTML=''; for(const it of state.items){ const tr=document.createElement('tr'); tr.dataset.id=it.id; tr.innerHTML = `
+    <td data-label="Description"><input type="text" value="${it.desc}" data-k="desc"></td>
+    <td data-label="Qty"><input type="number" step="0.01" value="${it.qty}" data-k="qty"></td>
+    <td data-label="Unit"><input type="number" step="0.01" value="${it.unit}" data-k="unit"></td>
+    <td data-label="Line Total"><input type="number" step="0.01" value="${(it.unit*it.qty).toFixed(2)}" data-k="line"></td>
+    <td data-label="Remove"><button class="ghost" data-act="del">✕</button></td>`; tbody.appendChild(tr);} renderAssign(); }
+
+  function renderPeople(){ const wrap=$('#peopleWrap'); wrap.innerHTML=''; for(const p of state.people){ const chip=document.createElement('div'); chip.className='chip'; chip.dataset.id=p.id; chip.innerHTML=`<span>${p.name}</span> <button class="ghost" data-act="delPerson">✕</button>`; wrap.appendChild(chip);} renderAssign(); }
+
+  function renderAssign(){ const wrap=$('#assignWrap'); wrap.innerHTML=''; if(!state.items.length){ wrap.innerHTML='<div class="muted">No items yet.</div>'; return;} for(const it of state.items){ const div=document.createElement('div'); div.className='card'; div.style.margin='10px 0'; const who=state.people.map(p=>{ const checked=!!(state.assigns[it.id]&&state.assigns[it.id].includes(p.id)); return `<label class="pill"><input type="checkbox" data-ass-item="${it.id}" data-person="${p.id}" ${checked?'checked':''}> ${p.name}</label>`; }).join(' '); div.innerHTML=`<div class="row"><div style="flex:2;"><div><strong>${it.desc}</strong> <span class="muted">× ${it.qty}</span></div><div class="muted small">Line total: ${(it.unit*it.qty).toFixed(2)}</div></div><div class="assign" style="flex:3;">${ who || '<span class="muted">Add people to assign</span>'}</div></div>`; wrap.appendChild(div);} }
+
+  // --- Events ---
+  $('#btnAddItem').addEventListener('click', ()=>{ state.items.push({ id:(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())), desc:'Item', qty:1, unit:0, line:0 }); renderItems(); saveState(); });
+  $('#itemsBody').addEventListener('input', (e)=>{ if(['INPUT','TEXTAREA'].includes(e.target.tagName)) compute(); });
+  $('#itemsBody').addEventListener('click', (e)=>{ if(e.target.dataset.act==='del'){ const id=e.target.closest('tr').dataset.id; state.items=state.items.filter(x=>x.id!==id); delete state.assigns[id]; renderItems(); saveState(); compute(); } });
+  $('#btnAddPerson').addEventListener('click', ()=>{ const name=($('#personName').value||'').trim(); if(!name) return; state.people.push({ id:(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())), name }); $('#personName').value=''; renderPeople(); saveState(); compute(); });
+  $('#peopleWrap').addEventListener('click', (e)=>{ if(e.target.dataset.act==='delPerson'){ const id=e.target.closest('.chip').dataset.id; state.people=state.people.filter(p=>p.id!==id); for(const k of Object.keys(state.assigns)){ state.assigns[k]=(state.assigns[k]||[]).filter(x=>x!==id);} renderPeople(); saveState(); compute(); } });
+  $('#assignWrap').addEventListener('change', (e)=>{ const it=e.target.getAttribute('data-ass-item'); const pid=e.target.getAttribute('data-person'); if(!it||!pid) return; const arr=state.assigns[it]||[]; if(e.target.checked){ if(!arr.includes(pid)) arr.push(pid);} else { const i=arr.indexOf(pid); if(i>=0) arr.splice(i,1);} state.assigns[it]=arr; saveState(); compute(); });
+  $('#svcPct').addEventListener('input', compute);
+  $('#gstPct').addEventListener('input', compute);
+  $('#roundAmt').addEventListener('input', compute);
+  $('#btnCompute').addEventListener('click', compute);
+  $('#btnClear').addEventListener('click', ()=>{ if(!confirm('Clear everything?')) return; state={ items:[], people:[], svcPct:'', gstPct:'', roundAmt:'', assigns:{} }; renderItems(); renderPeople(); $('#itemsBody').innerHTML=''; $('#assignWrap').innerHTML=''; $('#totalsTable').innerHTML=''; $('#grand').textContent='—'; saveState(); });
+  $('#btnShare').addEventListener('click', ()=>{ const rows=$$('#totalsTable tr'); let out='Snap‑Split Summary\n'; out+= $('#grand').textContent + '\n\n'; let current=''; for(const r of rows){ const tds=r.querySelectorAll('td'); if(tds.length===3 && tds[0].textContent.trim()){ current=tds[0].textContent.trim(); out+=`\n${current}\n`; } out+=`${tds[1].textContent.trim()}: ${tds[2].textContent.trim()}\n`; } if(navigator.share){ navigator.share({ text: out }).catch(()=>{ navigator.clipboard.writeText(out); alert('Copied to clipboard'); }); } else { navigator.clipboard.writeText(out); alert('Copied to clipboard'); } });
+  $('#btnRotate').addEventListener('click', ()=>{ const c=$('#preview'); if(!c.width) return alert('Load a photo first.'); rotateCanvas(c); });
+
+  // --- OCR (lazy-loaded) ---
+  let tesseractReady=false;
+  async function ensureTesseract(){ if(tesseractReady) return true; return new Promise((resolve)=>{ const s=document.createElement('script'); s.src='https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'; s.onload=()=>{ tesseractReady=true; resolve(true); }; s.onerror=()=>{ $('#ocrStatus').innerHTML='<span class="error">Could not load OCR engine (blocked). You can still edit items manually.</span>'; resolve(false); }; document.head.appendChild(s); }); }
+  function setProgress(p){ const bar=$('#ocrProgress'); const inner=bar.querySelector('div'); if(p<=0){ bar.classList.add('hidden'); inner.style.width='0%'; } else { bar.classList.remove('hidden'); inner.style.width=Math.min(100,Math.round(p*100))+'%'; } }
+
+  async function runOcrOn(canvas){
+    const mode = $('#ocrMode').value; const opts = { }; // placeholder if we add more later
+    // Preprocess
+    const pre = preprocess(canvas, opts);
+    // Two-pass strategy: psm 6, fallback to 4 if low confidence or 'accurate' mode
+    const passes = mode==='accurate' ? [6,4,7] : [6];
+    let best = { text:'', conf: -1 };
+    for(const psm of passes){
+      const worker = await Tesseract.createWorker('eng', 1, {
+        logger: m=>{ if(m.status==='recognizing text' && m.progress!=null) setProgress(m.progress); }
+      });
+      await worker.setParameters({
+        tessedit_pageseg_mode: String(psm),
+        tessedit_char_whitelist: '0123456789xX×.-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz &()/%',
+        preserve_interword_spaces: '1'
+      });
+      const { data } = await worker.recognize(pre.toDataURL('image/png'));
+      await worker.terminate();
+      const conf = (data.confidence||0);
+      if(conf > best.conf){ best = { text: data.text||'', conf }; }
+      if(mode!=='accurate' && conf>=75) break; // good enough
+    }
+    return best;
+  }
+
+  $('#btnOcr').addEventListener('click', async ()=>{
+    const file = $('#file').files && $('#file').files[0];
+    if (!file) { alert('Pick a receipt image first.'); return; }
+    $('#ocrStatus').textContent = 'Loading OCR…';
+    const ok = await ensureTesseract();
+    if (!ok || !window.Tesseract){ $('#ocrStatus').innerHTML = '<span class="error">OCR unavailable. You can still add items manually.</span>'; return; }
+    $('#ocrStatus').textContent = 'Processing image…'; setProgress(0.01);
+    try{
+      const baseCanvas = await canvasFromFile(file);
+      const { text, conf } = await runOcrOn(baseCanvas);
+      setProgress(0);
+      $('#ocrStatus').textContent = `OCR done (confidence ${Math.round(conf)}). Parsing…`;
+      const { items, guessedSvcPct, guessedGstPct } = parseReceiptText(text||'');
+      if(items.length===0){ $('#ocrStatus').innerHTML = '<span class="error">Nothing item‑like found. Try Accurate mode, rotate, or increase upscale.</span>'; }
+      state.items = items.length? items : state.items;
+      if(guessedSvcPct!=null && !$('#svcPct').value) $('#svcPct').value = guessedSvcPct;
+      if(guessedGstPct!=null && !$('#gstPct').value) $('#gstPct').value = guessedGstPct;
+      renderItems(); compute(); saveState();
+      $('#ocrStatus').textContent = 'Parsed. Tweak anything that looks sus.';
+    }catch(err){ console.error(err); setProgress(0); $('#ocrStatus').innerHTML = '<span class="error">OCR failed. Try Accurate mode or a clearer photo.</span>'; }
+  });
+
+  // init
+  try { loadState(); renderItems(); renderPeople(); if(state.svcPct) $('#svcPct').value=state.svcPct; if(state.gstPct) $('#gstPct').value=state.gstPct; if(state.roundAmt) $('#roundAmt').value=state.roundAmt; compute(); } catch(e){ document.body.innerHTML = '<div style="padding:20px;font-family:system-ui">⚠️ Script error: '+String(e)+'</div>'; }
+  </script>
+</body>
+</html>
